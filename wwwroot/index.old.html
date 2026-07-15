@@ -1,0 +1,700 @@
+﻿<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Healthcare Knowledge Assistant</title>
+
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+        }
+
+        h2 {
+            margin-top: 30px;
+        }
+
+        input,
+        select,
+        button,
+        textarea {
+            padding: 10px;
+            margin: 5px 0;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100px;
+        }
+
+        pre {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+
+        .row {
+            margin-bottom: 10px;
+        }
+
+        button {
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Healthcare Knowledge Assistant (RAG + Qdrant + Gemini)</h1>
+
+    <h2>Upload PDF</h2>
+
+    <div class="row">
+        <input type="file"
+               id="pdfFile"
+               accept="application/pdf" />
+
+        <button onclick="uploadPdf()">
+            Upload
+        </button>
+
+        <button onclick="resetDocuments()">
+            Reset Collection
+        </button>
+    </div>
+
+    <div class="row">
+        <label>Department:</label>
+
+        <select id="uploadDepartment">
+            <option value="Scheduling">Scheduling</option>
+            <option value="Billing">Billing</option>
+            <option value="Radiology">Radiology</option>
+            <option value="Operations">Operations</option>
+            <option value="Clinical">Clinical</option>
+            <option value="Compliance">Compliance</option>
+            <option value="General">General</option>
+        </select>
+
+        <label>Document Type:</label>
+
+        <select id="uploadDocumentType">
+            <option value="Policy">Policy</option>
+            <option value="Workflow">Workflow</option>
+            <option value="FAQ">FAQ</option>
+            <option value="Training">Training</option>
+            <option value="KnowledgeBase">KnowledgeBase</option>
+        </select>
+    </div>
+
+    <pre id="uploadResult"></pre>
+
+    <hr />
+
+    <h2>Available Documents</h2>
+
+    <button onclick="loadDocuments()">
+        Refresh Documents
+    </button>
+
+    <br /><br />
+
+    <select id="sourceSelect">
+        <option value="">
+            All Documents
+        </option>
+    </select>
+
+    <pre id="documents"></pre>
+
+    <hr />
+
+    <h2>Document Stats</h2>
+
+    <button onclick="loadStats()">
+        Refresh Stats
+    </button>
+
+    <pre id="stats"></pre>
+
+    <hr />
+
+    <h2>Ask Question</h2>
+
+    <textarea id="question"
+              placeholder="Ask a question about your uploaded documents..."></textarea>
+
+    <br />
+
+    <label>Top K:</label>
+
+    <input id="topK"
+           type="number"
+           value="5"
+           min="1"
+           max="20" />
+
+    <label>Min Score:</label>
+
+    <input id="minScore"
+           type="number"
+           value="0.2"
+           step="0.05"
+           min="0"
+           max="1" />
+
+    <br />
+    <br />
+
+    <label>Filter Department:</label>
+    <select id="filterDepartment">
+        <option value="">All</option>
+        <option value="Scheduling">Scheduling</option>
+        <option value="Billing">Billing</option>
+        <option value="Radiology">Radiology</option>
+        <option value="Operations">Operations</option>
+        <option value="Clinical">Clinical</option>
+        <option value="Compliance">Compliance</option>
+        <option value="General">General</option>
+    </select>
+
+    <label>Filter Document Type:</label>
+    <select id="filterDocumentType">
+        <option value="">All</option>
+        <option value="Policy">Policy</option>
+        <option value="Workflow">Workflow</option>
+        <option value="FAQ">FAQ</option>
+        <option value="Training">Training</option>
+        <option value="KnowledgeBase">KnowledgeBase</option>
+    </select>
+    <button onclick="askQuestion()">
+        Ask General
+    </button>
+
+    <button onclick="askHealthcareQuestion()">
+        Ask Healthcare
+    </button>
+
+    <h2>Chat History</h2>
+
+    <button onclick="clearChatHistory()">
+        Clear Chat History
+    </button>
+
+    <div id="chatHistory"></div>
+
+    <hr />
+
+    <h2>Answer</h2>
+
+    <pre id="answer"></pre>
+
+    <h2>Rewritten Question</h2>
+
+    <pre id="rewrittenQuestion"></pre>
+
+    <h2>Confidence</h2>
+
+    <pre id="confidence"></pre>
+
+    <h2>Warning</h2>
+
+    <pre id="warning"></pre>
+
+    <h2>Detected Department</h2>
+
+    <pre id="detectedDepartment"></pre>
+
+    <h2>Fallback Search Used</h2>
+
+    <pre id="fallbackSearch"></pre>
+
+    <h2>Sources</h2>
+
+    <pre id="sources"></pre>
+
+    <h2>Feedback</h2>
+
+    <button onclick="saveFeedback('Helpful')">
+        👍 Helpful
+    </button>
+
+    <button onclick="saveFeedback('Not Helpful')">
+        👎 Not Helpful
+    </button>
+
+    <h2>Feedback Summary</h2>
+
+    <button onclick="loadFeedbackSummary()">
+        View Feedback Summary
+    </button>
+
+    <pre id="feedbackSummary"></pre>
+    <pre id="feedbackResult"></pre>
+
+    <h2>Saved Feedback</h2>
+
+    <button onclick="loadFeedback()">
+        View Feedback
+    </button>
+
+    <button onclick="clearFeedback()">
+        Clear Feedback
+    </button>
+
+    <pre id="savedFeedback"></pre>
+
+    <h2>Export Feedback</h2>
+
+    <button onclick="exportFeedback()">
+        Export CSV
+    </button>
+
+    <h2>RAG Logs</h2>
+
+    <button onclick="loadRagLogs()">
+        View RAG Logs
+    </button>
+
+    <button onclick="clearRagLogs()">
+        Clear RAG Logs
+    </button>
+
+    <h2>RAG Logs Summary</h2>
+
+    <button onclick="loadRagLogSummary()">
+        View RAG Summary
+    </button>
+
+    <pre id="ragLogSummary"></pre>
+
+    <pre id="ragLogs"></pre>
+
+    <h2>Export RAG Logs</h2>
+
+    <button onclick="exportRagLogs()">
+        Export RAG Logs CSV
+    </button>
+
+    <h2>Reranking</h2>
+    <pre id="reranking"></pre>
+
+    <h2>Retrieved Context</h2>
+
+    <pre id="context"></pre>
+
+    <script>
+        let lastAnswerData = null;
+        let chatHistory =
+            JSON.parse(localStorage.getItem("chatHistory") || "[]");
+
+        async function loadFeedbackSummary() {
+            const response = await fetch("/api/feedback/summary");
+            const data = await response.json();
+
+            document.getElementById("feedbackSummary").textContent =
+                JSON.stringify(data, null, 2);
+        }
+        function exportFeedback() {
+            window.location.href = "/api/feedback/export";
+        }
+        function renderChatHistory() {
+            const container = document.getElementById("chatHistory");
+
+            container.innerHTML = "";
+
+            chatHistory.forEach((item, index) => {
+                const div = document.createElement("div");
+
+                div.style.border = "1px solid #ccc";
+                div.style.padding = "12px";
+                div.style.margin = "10px 0";
+                div.style.borderRadius = "6px";
+
+                div.innerHTML = `
+                                                <strong>Q${index + 1}:</strong> ${item.question}
+                                                <br /><br />
+                                                <strong>A:</strong> ${item.answer}
+                                                <br /><br />
+                                                <strong>Confidence:</strong> ${item.confidence ?? "N/A"}
+                                            `;
+
+                container.appendChild(div);
+            });
+            localStorage.setItem(
+                "chatHistory",
+                JSON.stringify(chatHistory)
+            );
+        }
+
+        function clearChatHistory() {
+            chatHistory = [];
+            localStorage.removeItem("chatHistory");
+            renderChatHistory();
+        }
+        async function loadRagLogSummary() {
+            const response = await fetch("/api/rag-logs/summary");
+            const data = await response.json();
+
+            document.getElementById("ragLogSummary").textContent =
+                JSON.stringify(data, null, 2);
+        }
+        async function loadRagLogs() {
+            const response = await fetch("/api/rag-logs");
+            const data = await response.json();
+
+            document.getElementById("ragLogs").textContent =
+                JSON.stringify(data, null, 2);
+        }
+        function exportRagLogs() {
+            window.location.href = "/api/rag-logs/export";
+        }
+        async function clearRagLogs() {
+            const response = await fetch("/api/rag-logs", {
+                method: "DELETE"
+            });
+
+            const data = await response.json();
+
+            document.getElementById("ragLogs").textContent =
+                JSON.stringify(data, null, 2);
+        }
+        async function loadFeedback() {
+            const response = await fetch("/api/feedback");
+            const data = await response.json();
+
+            document.getElementById("savedFeedback").textContent =
+                JSON.stringify(data, null, 2);
+        }
+
+        async function clearFeedback() {
+            const response = await fetch("/api/feedback", {
+                method: "DELETE"
+            });
+
+            const data = await response.json();
+
+            document.getElementById("savedFeedback").textContent = "";
+
+            document.getElementById("feedbackResult").textContent =
+                JSON.stringify(data, null, 2);
+        }
+        async function saveFeedback(rating) {
+            if (!lastAnswerData) {
+                alert("Ask a question first.");
+                return;
+            }
+
+            const feedback = {
+                ...lastAnswerData,
+                rating
+            };
+
+            const response = await fetch("/api/feedback", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(feedback)
+            });
+
+            const data = await response.json();
+
+            document.getElementById("feedbackResult").textContent =
+                JSON.stringify(data, null, 2);
+        }
+        async function askHealthcareQuestion() {
+
+            const question =
+                document.getElementById("question").value;
+
+            const topK =
+                Number(document.getElementById("topK").value);
+
+            const minScore =
+                Number(document.getElementById("minScore").value);
+
+            const source =
+                document.getElementById("sourceSelect").value;
+
+            const department =
+                document.getElementById("filterDepartment").value;
+
+            const documentType =
+                document.getElementById("filterDocumentType").value;
+
+            const response =
+                await fetch("/api/healthcare/ask",
+                    {
+                        method: "POST",
+                        headers:
+                        {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            question,
+                            topK,
+                            minScore,
+                            includeContext: true,
+                            source: source || null,
+                            department: department || null,
+                            documentType: documentType || null,
+                            chatHistory: chatHistory.slice(-3).map(x => ({
+                                question: x.question,
+                                answer: x.answer
+                            }))
+                        })
+                    });
+
+            const data = await response.json();
+            lastAnswerData = {
+                question,
+                answer: data.answer,
+                confidence: data.confidence,
+                bestScore: data.bestScore,
+                sources: data.sources,
+                rewrittenQuestion: data.rewrittenQuestion
+            };
+            chatHistory.push({
+                question,
+                answer: data.answer,
+                confidence: data.confidence,
+                sources: data.sources
+            });
+
+            renderChatHistory();
+            document.getElementById("answer").textContent =
+                data.answer ?? "";
+
+            document.getElementById("confidence").textContent =
+                data.confidence
+                    ? `${data.confidence} (Best Score: ${data.bestScore})`
+                    : "";
+
+            document.getElementById("warning").textContent =
+                data.warning ?? "";
+
+            document.getElementById("detectedDepartment").textContent =
+                data.detectedDepartment ?? "";
+
+            document.getElementById("fallbackSearch").textContent =
+                data.usedFallbackSearch !== undefined
+                    ? String(data.usedFallbackSearch)
+                    : "";
+
+            document.getElementById("sources").textContent =
+                JSON.stringify(data.sources, null, 2);
+
+            document.getElementById("context").textContent =
+                JSON.stringify(data.retrievedContext, null, 2);
+
+            document.getElementById("rewrittenQuestion").textContent =
+                data.rewrittenQuestion ?? "";
+
+            document.getElementById("reranking").textContent =
+                JSON.stringify({
+                    rerankingApplied: data.rerankingApplied,
+                    resultsBeforeReranking: data.resultsBeforeReranking,
+                    resultsAfterReranking: data.resultsAfterReranking
+                }, null, 2);
+        }
+
+        async function uploadPdf() {
+
+            const file =
+                document.getElementById("pdfFile").files[0];
+
+            if (!file) {
+                alert("Select a PDF first.");
+                return;
+            }
+
+            const formData = new FormData();
+
+            formData.append("file", file);
+            formData.append("department", document.getElementById("uploadDepartment").value);
+            formData.append("documentType", document.getElementById("uploadDocumentType").value);
+
+            const response = await fetch(
+                "/api/documents/upload",
+                {
+                    method: "POST",
+                    body: formData
+                });
+
+            const data = await response.json();
+
+            document.getElementById("uploadResult")
+                .textContent =
+                JSON.stringify(data, null, 2);
+
+            await loadDocuments();
+            await loadStats();
+        }
+
+        async function loadDocuments() {
+
+            const response =
+                await fetch("/api/documents");
+
+            const data =
+                await response.json();
+
+            document.getElementById("documents")
+                .textContent =
+                JSON.stringify(data, null, 2);
+
+            const select =
+                document.getElementById("sourceSelect");
+
+            select.innerHTML =
+                '<option value="">All Documents</option>';
+
+            if (data.documents) {
+
+                data.documents.forEach(doc => {
+
+                    const option =
+                        document.createElement("option");
+
+                    option.value = doc;
+                    option.textContent = doc;
+
+                    select.appendChild(option);
+                });
+            }
+        }
+
+        async function loadStats() {
+
+            const response =
+                await fetch("/api/documents/stats");
+
+            const data =
+                await response.json();
+
+            document.getElementById("stats")
+                .textContent =
+                JSON.stringify(data, null, 2);
+        }
+
+        async function resetDocuments() {
+
+            const response =
+                await fetch(
+                    "/api/documents/reset",
+                    {
+                        method: "DELETE"
+                    });
+
+            const data =
+                await response.json();
+
+            document.getElementById("uploadResult")
+                .textContent =
+                JSON.stringify(data, null, 2);
+            document.getElementById("reranking").textContent = "";
+            await loadDocuments();
+            await loadStats();
+
+            document.getElementById("answer").textContent = "";
+            document.getElementById("sources").textContent = "";
+            document.getElementById("context").textContent = "";
+            document.getElementById("confidence").textContent = "";
+            document.getElementById("warning").textContent = "";
+            document.getElementById("detectedDepartment").textContent = "";
+            document.getElementById("fallbackSearch").textContent = "";
+        }
+
+        async function askQuestion() {
+
+            const question =
+                document.getElementById("question").value;
+
+            const topK =
+                Number(
+                    document.getElementById("topK").value);
+
+            const minScore =
+                Number(
+                    document.getElementById("minScore").value);
+
+            const source =
+                document.getElementById("sourceSelect").value;
+
+            const department =
+                document.getElementById("filterDepartment").value;
+
+            const documentType =
+                document.getElementById("filterDocumentType").value;
+
+            const response =
+                await fetch("/api/ask",
+                    {
+                        method: "POST",
+
+                        headers:
+                        {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            question,
+                            topK,
+                            minScore,
+                            includeContext: true,
+                            source: source || null,
+                            department: department || null,
+                            documentType: documentType || null
+                        })
+                    });
+
+            const data =
+                await response.json();
+
+            document.getElementById("answer")
+                .textContent =
+                data.answer ?? "";
+
+            document.getElementById("confidence")
+                .textContent =
+                data.confidence
+                    ? `${data.confidence} (Best Score: ${data.bestScore})`
+                    : "";
+
+            document.getElementById("warning")
+                .textContent =
+                data.warning ?? "";
+
+            document.getElementById("sources")
+                .textContent =
+                JSON.stringify(
+                    data.sources,
+                    null,
+                    2);
+
+            document.getElementById("context")
+                .textContent =
+                JSON.stringify(
+                    data.retrievedContext,
+                    null,
+                    2);
+        }
+
+        loadDocuments();
+        loadStats();
+        renderChatHistory();
+
+    </script>
+
+</body>
+</html>

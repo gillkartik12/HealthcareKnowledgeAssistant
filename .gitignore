@@ -1,0 +1,25 @@
+# ---- Build output ----
+bin/
+obj/
+[Bb]in/
+[Oo]bj/
+.vs/
+.vscode/
+
+# ---- Secrets & deployment (DO NOT COMMIT) ----
+appsettings.Production.json
+appsettings.Development.json
+*.publishSettings
+*.pubxml.user
+*.user
+*.suo
+
+# ---- Runtime uploads: contains personal data (resumes, docs) — DO NOT COMMIT ----
+Uploads/
+
+# ---- Node (if any tooling is added) ----
+node_modules/
+dist/
+
+# ---- Misc ----
+*.log
